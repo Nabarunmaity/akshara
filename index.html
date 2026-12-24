@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Akshara — You, made of words</title>
+<style>
+  :root{--bg:#0f0b09;--card:#1b1512;--line:#3a2e27;--gold:#e8c39e;--text:#f6ede6;--dim:#a8978b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+  main{max-width:520px;margin:0 auto;padding:24px 16px 48px}
+  h1{font:italic 400 48px Georgia,serif;color:var(--gold);text-align:center;margin:8px 0 0}
+  .tag{text-align:center;color:var(--dim);margin:0 0 24px}
+  section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  h2{font-size:15px;color:var(--gold);margin:0 0 10px;font-weight:600}
+  input[type=text],input[type=search],select,textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+  textarea{resize:vertical}
+  button,.btn{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:999px;padding:9px 16px;cursor:pointer;display:inline-block}
+  .primary{background:var(--gold);border-color:var(--gold);color:#23170f;font-weight:600}
+  button:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .on{border-color:var(--gold);color:var(--gold)}
+  .check{display:flex;gap:8px;align-items:center;margin-top:10px}
+  #list{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:6px}
+  #list label{display:flex;gap:10px;padding:8px 12px;cursor:pointer}
+  #list label:hover{background:var(--bg)}
+  #chips{margin-bottom:8px}
+  #chips button{font-size:13px;padding:4px 10px}
+  small{color:var(--dim)}
+  [hidden]{display:none!important}
+  #thumb{max-width:100%;max-height:180px;border-radius:10px;margin-top:10px}
+  #preview{text-align:center}
+  canvas#view{width:100%;max-height:74vh;aspect-ratio:9/16;object-fit:contain;border-radius:16px;background:var(--bg)}
+</style>
+</head>
+<body>
+<main>
+<h1>Akshara</h1>
+<p class="tag">You, made of words</p>
+
+<div id="create">
+  <section>
+    <h2>1. Photo</h2>
+    <label class="btn">Upload picture<input type="file" id="file" accept="image/*" hidden></label><br>
+    <img id="thumb" alt="Your photo" hidden>
+    <label class="check"><input type="checkbox" id="cut" checked> Remove background <small>(needs internet)</small></label>
+  </section>
+  <section>
+    <h2>2. Message</h2>
+    <select id="msg"></select>
+    <textarea id="custom" rows="4" placeholder="Type your text. For more languages, add one per line." hidden></textarea>
+  </section>
+  <section id="langBox">
+    <h2>3. Languages</h2>
+    <div class="row" id="chips"></div>
+    <button type="button" id="open">Choose languages ▾</button>
+    <div id="drop" hidden>
+      <input type="search" id="search" placeholder="Search a language" style="margin-top:8px">
+      <div id="list"></div>
+    </div>
+  </section>
+  <section>
+    <h2>4. Colour</h2>
+    <div class="row" id="colors"></div>
+  </section>
+  <section>
+    <h2>5. Extras</h2>
+    <label class="check"><input type="checkbox" id="glow" checked> Soft glow</label>
+    <label class="check"><input type="checkbox" id="hearts" checked> Floating hearts</label>
+    <input type="text" id="final" maxlength="40" placeholder="Name or final line (optional)" style="margin-top:12px">
+  </section>
+  <button class="primary" id="make" style="width:100%">Create</button>
+  <p style="text-align:center"><small id="status">Your photo stays on your device.</small></p>
+</div>
+
+<div id="preview" hidden>
+  <canvas id="view" width="1080" height="1920"></canvas>
+  <p><small>Tip: tap her eyes, smile or earrings to make them glow.</small></p>
+  <div class="row" style="justify-content:center">
+    <button id="back">← Edit</button>
+    <button id="replay">Replay</button>
+    <button class="primary" id="save">Download video</button>
+  </div>
+  <p><small id="note"></small></p>
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+// language | I love you | Happy birthday | Miss you | Thank you
+const TABLE = `
+English|I love you|Happy birthday|I miss you|Thank you
+Bengali|আমি তোমাকে ভালোবাসি|শুভ জন্মদিন|তোমাকে খুব মনে পড়ে|ধন্যবাদ
+Hindi|मैं तुमसे प्यार करता हूँ|जन्मदिन मुबारक|तुम्हारी याद आती है|धन्यवाद
+Hindi (woman speaking)|मैं तुमसे प्यार करती हूँ|जन्मदिन मुबारक|तुम्हारी याद आती है|धन्यवाद
+Tamil|நான் உன்னை காதலிக்கிறேன்|பிறந்தநாள் வாழ்த்துக்கள்||நன்றி
+Telugu|నేను నిన్ను ప్రేమిస్తున్నాను|పుట్టినరోజు శుభాకాంక్షలు||ధన్యవాదాలు
+Marathi|माझं तुझ्यावर प्रेम आहे|वाढदिवसाच्या शुभेच्छा|तुझी आठवण येते|धन्यवाद
+Gujarati|હું તને પ્રેમ કરું છું|જન્મદિવસની શુભેચ્છા||આભાર
+Kannada|ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ|ಹುಟ್ಟುಹಬ್ಬದ ಶುಭಾಶಯಗಳು||ಧನ್ಯವಾದಗಳು
+Malayalam|ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു|ജന്മദിനാശംസകൾ||നന്ദി
+Punjabi|ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ|ਜਨਮਦਿਨ ਮੁਬਾਰਕ||ਧੰਨਵਾਦ
+Urdu|میں تم سے محبت کرتا ہوں|سالگرہ مبارک||شکریہ
+Nepali|म तिमीलाई माया गर्छु|जन्मदिनको शुभकामना||धन्यवाद
+Spanish|Te amo|Feliz cumpleaños|Te extraño|Gracias
+French|Je t'aime|Joyeux anniversaire|Tu me manques|Merci
+German|Ich liebe dich|Alles Gute zum Geburtstag|Ich vermisse dich|Danke
+Italian|Ti amo|Buon compleanno|Mi manchi|Grazie
+Portuguese|Eu te amo|Feliz aniversário|Saudades de você|Obrigado
+Dutch|Ik hou van jou|Fijne verjaardag|Ik mis je|Dank je
+Russian|Я тебя люблю|С днём рождения|Я скучаю по тебе|Спасибо
+Polish|Kocham cię|Wszystkiego najlepszego|Tęsknię za tobą|Dziękuję
+Turkish|Seni seviyorum|Doğum günün kutlu olsun|Seni özledim|Teşekkürler
+Arabic|أحبك|عيد ميلاد سعيد|اشتقت إليك|شكرا
+Chinese|我爱你|生日快乐|我想你|谢谢
+Japanese|愛してる|お誕生日おめでとう|会いたい|ありがとう
+Korean|사랑해|생일 축하해|보고 싶어|고마워
+Thai|ฉันรักคุณ|สุขสันต์วันเกิด|คิดถึงนะ|ขอบคุณ
+Indonesian|Aku cinta kamu|Selamat ulang tahun|Aku kangen kamu|Terima kasih
+Vietnamese|Anh yêu em|Chúc mừng sinh nhật|Anh nhớ em|Cảm ơn
+Swedish|Jag älskar dig|Grattis på födelsedagen|Jag saknar dig|Tack
+Norwegian|Jeg elsker deg|Gratulerer med dagen||Takk
+Danish|Jeg elsker dig|Tillykke med fødselsdagen||Tak
+Finnish|Rakastan sinua|Hyvää syntymäpäivää||Kiitos
+Greek|Σ'αγαπώ|Χρόνια πολλά||Ευχαριστώ
+Ukrainian|Я тебе кохаю|З днем народження||Дякую
+Czech|Miluji tě|Všechno nejlepší||Děkuji
+Slovak|Ľúbim ťa|Všetko najlepšie||Ďakujem
+Slovenian|Ljubim te|Vse najboljše||Hvala
+Croatian|Volim te|Sretan rođendan||Hvala
+Bulgarian|Обичам те|Честит рожден ден||Благодаря
+Romanian|Te iubesc|La mulți ani||Mulțumesc
+Hungarian|Szeretlek|Boldog születésnapot||Köszönöm
+Albanian|Të dua|Gëzuar ditëlindjen||Faleminderit
+Icelandic|Ég elska þig|Til hamingju með afmælið||Takk
+Estonian|Ma armastan sind|Palju õnne sünnipäevaks||Aitäh
+Latvian|Es tevi mīlu|Daudz laimes dzimšanas dienā||Paldies
+Lithuanian|Aš tave myliu|Su gimtadieniu||Ačiū
+Irish|Is breá liom tú|Lá breithe shona||Go raibh maith agat
+Welsh|Rwy'n dy garu di|Penblwydd hapus||Diolch
+Catalan|T'estimo|Per molts anys||Gràcies
+Esperanto|Mi amas vin|Feliĉan naskiĝtagon||Dankon
+Afrikaans|Ek is lief vir jou|Gelukkige verjaarsdag||Dankie
+Swahili|Nakupenda|Heri ya siku ya kuzaliwa||Asante
+Zulu|Ngiyakuthanda|||Ngiyabonga
+Persian|دوستت دارم|تولدت مبارک||ممنون
+Hebrew|אני אוהב אותך|יום הולדת שמח||תודה
+Armenian|Ես քեզ սիրում եմ|||Շնորհակալություն
+Georgian|მე შენ მიყვარხარ|||მადლობა
+Malay|Saya cintakan awak|Selamat hari jadi||Terima kasih
+Filipino|Mahal kita|Maligayang kaarawan||Salamat
+Hawaiian|Aloha wau iā ʻoe|Hauʻoli lā hānau||Mahalo`.trim().split('\n').map(r => r.split('|'));
+
+const MESSAGES = ['I love you','Happy birthday','Miss you','Thank you','My own text'];
+const COLORS = {'Black & white':[1,1,1], 'Warm brown':[1,.86,.72], 'Rose':[1,.74,.8], 'Original':null};
+let color = 'Black & white', chosen = new Set(['English','Bengali','Hindi']), photoImg = null;
+
+MESSAGES.forEach((m,i) => $('msg').add(new Option(m, i)));
+const isCustom = () => +$('msg').value === MESSAGES.length - 1;
+const available = () => TABLE.filter(r => r[+$('msg').value + 1]).map(r => r[0]);
+
+function drawLanguages(){
+  const q = $('search').value.trim().toLowerCase(), names = available();
+  $('list').replaceChildren(...names.filter(n => n.toLowerCase().includes(q)).map(n => {
+    const l = document.createElement('label'), c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = chosen.has(n);
+    c.onchange = () => { c.checked ? chosen.add(n) : chosen.delete(n); drawChips(); };
+    l.append(c, n); return l;
+  }));
+  if (!$('list').children.length) $('list').textContent = 'No language found';
+  drawChips();
+}
+function drawChips(){
+  $('chips').replaceChildren(...available().filter(n => chosen.has(n)).map(n => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = n + ' ✕'; b.className = 'on';
+    b.onclick = () => { chosen.delete(n); drawLanguages(); };
+    return b;
+  }));
+}
+$('open').onclick = () => { $('drop').hidden = !$('drop').hidden; };
+$('search').oninput = drawLanguages;
+$('msg').onchange = () => { $('custom').hidden = !isCustom(); $('langBox').hidden = isCustom(); drawLanguages(); };
+drawLanguages();
+
+Object.keys(COLORS).forEach(name => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = name; b.className = name === color ? 'on' : '';
+  b.onclick = () => { color = name; [...$('colors').children].forEach(x => x.className = x === b ? 'on' : ''); };
+  $('colors').append(b);
+});
+
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => { photoImg = img; $('thumb').src = img.src; $('thumb').hidden = false; };
+  img.onerror = () => alert('This photo could not be opened. Try a JPG or PNG.');
+  img.src = URL.createObjectURL(f);
+};
+
+/* ---------- background removal ---------- */
+const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
+let segmenter, onMask;
+const newCanvas = (w,h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const timeout = p => Promise.race([p, new Promise((_,no) => setTimeout(() => no(Error('timeout')), 30000))]);
+
+async function removeBackground(img){
+  if (!window.SelfieSegmentation)
+    await timeout(new Promise((ok,no) => {
+      const s = document.createElement('script');
+      s.src = CDN + 'selfie_segmentation.js'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no;
+      document.head.append(s);
+    }));
+  if (!segmenter){
+    const s = new SelfieSegmentation({locateFile: f => CDN + f});
+    s.setOptions({modelSelection: 0});
+    s.onResults(r => onMask(r.segmentationMask));
+    await timeout(s.initialize());
+    segmenter = s;
+  }
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const small = newCanvas(Math.round(img.width*k), Math.round(img.height*k));
+  small.getContext('2d').drawImage(img, 0, 0, small.width, small.height);
+  const mask = await timeout(new Promise((ok,no) => { onMask = ok; segmenter.send({image: small}).catch(no); }));
+  const out = newCanvas(small.width, small.height), o = out.getContext('2d', {willReadFrequently:true});
+  o.drawImage(mask, 0, 0, out.width, out.height);
+  o.globalCompositeOperation = 'source-in';
+  o.drawImage(small, 0, 0);
+  // trim empty space around the person
+  const a = o.getImageData(0, 0, out.width, out.height).data;
+  let x0 = out.width, y0 = out.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < out.height; y += 2) for (let x = 0; x < out.width; x += 2)
+    if (a[(y*out.width + x)*4 + 3] > 100){ x0 = Math.min(x0,x); x1 = Math.max(x1,x); y0 = Math.min(y0,y); y1 = Math.max(y1,y); }
+  if (x1 - x0 < 20 || y1 - y0 < 20) throw Error('no person found');
+  const trimmed = newCanvas(x1-x0+1, y1-y0+1);
+  trimmed.getContext('2d').drawImage(out, -x0, -y0);
+  return trimmed;
+}
+
+/* ---------- artwork ---------- */
+const view = $('view'), ctx = view.getContext('2d');
+const W = 1800, H = 3200, ROW = 13, FONT = '700 12px Georgia, "Noto Serif", serif', BG = '#0f0b09';
+const VW = 1080, VH = 1920, LENGTH = 15000;
+let mosaic, words, first, opts, sparks = [], start = 0, running = false;
+
+function build(img, cut, phrases){
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const room = opts.final ? .86 : .94;
+  const s = Math.min(W*.96 / img.width, H*room / img.height);
+  const w = img.width*s, h = img.height*s;
+  const px0 = (W-w)/2, py0 = cut ? H*(opts.final ? .92 : 1) - h : (H-h)/2 - (opts.final ? H*.03 : 0);
+
+  const photo = newCanvas(W,H), p = photo.getContext('2d', {willReadFrequently:true});
+  p.drawImage(img, px0, py0, w, h);
+  const data = p.getImageData(0,0,W,H), px = data.data, tint = COLORS[opts.color];
+  if (tint) for (let i = 0; i < px.length; i += 4){
+    const g = .299*px[i] + .587*px[i+1] + .114*px[i+2];
+    const v = Math.pow(Math.max(0, Math.min(1, (g-8)/222)), .92) * 255;
+    px[i] = v*tint[0]; px[i+1] = v*tint[1]; px[i+2] = v*tint[2];
+  }
+  p.putImageData(data,0,0);
+
+  const text = newCanvas(W,H), t = text.getContext('2d');
+  t.font = FONT; t.textBaseline = 'top'; t.fillStyle = '#fff';
+  words = [];
+  for (let y = 0; y < H; y += ROW){
+    let x = -rnd()*60;
+    while (x < W){
+      const str = phrases[Math.floor(rnd()*phrases.length)], width = Math.max(8, t.measureText(str).width);
+      t.fillText(str, x, y);
+      const sx = Math.max(0, Math.min(W-1, Math.round(x + width/2)));
+      const i = (Math.min(H-1, y+6)*W + sx)*4;
+      if (px[i+3] > 60){
+        const lift = Math.max(0, 45 - (px[i]+px[i+1]+px[i+2])/3);
+        words.push({str, x, y, width, lum:(px[i]+px[i+1]+px[i+2])/3, color:`rgb(${px[i]+lift},${px[i+1]+lift},${px[i+2]+lift})`});
+      }
+      x += width + 5;
+    }
+  }
+  t.globalCompositeOperation = 'source-in';
+  t.drawImage(photo,0,0);
+
+  mosaic = newCanvas(W,H);
+  const m = mosaic.getContext('2d');
+  m.fillStyle = BG; m.fillRect(0,0,W,H);
+  m.globalAlpha = .42; m.drawImage(photo,0,0);
+  m.globalAlpha = 1;   m.drawImage(text,0,0);
+
+  const near = list => list.reduce((a,b) =>
+    Math.hypot(b.x+b.width/2-W/2, b.y-H*.55) < Math.hypot(a.x+a.width/2-W/2, a.y-H*.55) ? b : a);
+  const bright = words.filter(v => v.lum > 90);
+  first = near(bright.length ? bright : words);
+}
+
+function render(t){
+  const end = VW/W, begin = Math.min(9, VW*.62/first.width);
+  const k = Math.min(1, Math.max(0, (t-1000)/8000));
+  const e = k < .5 ? 4*k*k*k : 1 - Math.pow(-2*k+2, 3)/2;
+  const z = begin * Math.pow(end/begin, e), q = (z-end)/(begin-end);
+  const x = W/2 + (first.x + first.width/2 - W/2)*q, y = H/2 + (first.y + 6 - H/2)*q;
+
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = BG; ctx.fillRect(0,0,VW,VH);
+  ctx.setTransform(z,0,0,z, VW/2 - x*z, VH/2 - y*z);
+  const sharp = Math.min(1, Math.max(0, (z-1.5)/1.5));
+  if (sharp < 1) ctx.drawImage(mosaic,0,0);
+  if (sharp > 0){
+    ctx.globalAlpha = sharp;
+    ctx.fillStyle = BG; ctx.fillRect(0,0,W,H);
+    ctx.font = FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    const hw = VW/2/z, hh = VH/2/z;
+    for (const w of words){
+      if (w.x > x+hw || w.x+w.width < x-hw || w.y > y+hh || w.y+ROW < y-hh) continue;
+      ctx.fillStyle = w.color; ctx.fillText(w.str, w.x, w.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.setTransform(1,0,0,1,0,0);
+  const after = t - 9000;
+  if (after <= 0) return;
+  if (opts.glow){
+    ctx.globalCompositeOperation = 'lighter';
+    // one soft sweep of light, plus the spots the user tapped
+    const u = after/2500;
+    if (u < 1){
+      const c = VH*(u*1.4 - .2), g = ctx.createLinearGradient(0, c-220, 0, c+220);
+      g.addColorStop(0,'rgba(255,240,220,0)'); g.addColorStop(.5,'rgba(255,240,220,.07)'); g.addColorStop(1,'rgba(255,240,220,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, c-220, VW, 440);
+    }
+    sparks.forEach((s,i) => {
+      const a = .2 + .18*Math.sin(after/350 - i);
+      const g = ctx.createRadialGradient(s.x,s.y,0, s.x,s.y,45);
+      g.addColorStop(0,`rgba(255,255,255,${a})`); g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(s.x-45, s.y-45, 90, 90);
+    });
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (opts.hearts){
+    ctx.fillStyle = opts.color === 'Black & white' ? '#fff' : '#ffb3bd';
+    for (let i = 0; i < 14; i++){
+      const life = after/6000 - (i*.618 % 1);
+      if (life < 0) continue;
+      const u = life % 1;
+      const hx = (i%2 ? .05 + (i*.037)%.18 : .77 + (i*.041)%.18)*VW + Math.sin(u*7+i)*18;
+      ctx.globalAlpha = .6*Math.sin(Math.PI*u);
+      ctx.font = `${26 + i*13%30}px serif`;
+      ctx.fillText('♥', hx, VH*(1-u*.85));
+    }
+  }
+  if (opts.final){
+    ctx.globalAlpha = Math.min(1, after/1500);
+    ctx.fillStyle = '#f6ede6'; ctx.font = 'italic 70px Georgia, serif';
+    ctx.fillText(opts.final, VW/2, VH*.955, VW*.9);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function loop(now){
+  if ($('preview').hidden){ running = false; return; }
+  render(now - start);
+  requestAnimationFrame(loop);
+}
+function play(){
+  start = performance.now();
+  if (!running){ running = true; requestAnimationFrame(loop); }
+}
+
+$('make').onclick = async () => {
+  if (!photoImg) return alert('Please upload a picture first.');
+  const col = +$('msg').value + 1;
+  const phrases = isCustom()
+    ? $('custom').value.split('\n').map(s => s.trim()).filter(Boolean)
+    : TABLE.filter(r => chosen.has(r[0]) && r[col]).map(r => r[col]);
+  if (!phrases.length) return alert(isCustom() ? 'Please type your text.' : 'Please choose at least one language.');
+  opts = {color, glow:$('glow').checked, hearts:$('hearts').checked, final:$('final').value.trim()};
+  $('make').disabled = true;
+  let img = photoImg, cut = false;
+  $('note').textContent = '';
+  if ($('cut').checked){
+    $('status').textContent = 'Removing background...';
+    try { img = await removeBackground(photoImg); cut = true; }
+    catch (e) { $('note').textContent = 'Background could not be removed, so the full photo is shown.'; }
+  }
+  $('status').textContent = 'Writing your words...';
+  await new Promise(r => setTimeout(r, 50));
+  build(img, cut, phrases);
+  sparks = [];
+  $('make').disabled = false; $('status').textContent = 'Your photo stays on your device.';
+  $('create').hidden = true; $('preview').hidden = false;
+  scrollTo(0,0); play();
+};
+$('back').onclick = () => { $('preview').hidden = true; $('create').hidden = false; };
+$('replay').onclick = play;
+
+view.onclick = e => {
+  if (performance.now() - start < 9000) return;
+  const r = view.getBoundingClientRect(), k = Math.min(r.width/VW, r.height/VH);
+  sparks.push({x:(e.clientX - r.left - (r.width - VW*k)/2)/k, y:(e.clientY - r.top - (r.height - VH*k)/2)/k});
+};
+
+$('save').onclick = () => {
+  if (!window.MediaRecorder || !view.captureStream)
+    return void($('note').textContent = 'This browser cannot record. Use your screen recorder.');
+  const type = ['video/mp4;codecs=avc1','video/mp4','video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const rec = new MediaRecorder(view.captureStream(30), {mimeType:type, videoBitsPerSecond:8e6});
+  const parts = [];
+  const lock = on => ['save','back','replay'].forEach(id => $(id).disabled = on);
+  rec.ondataavailable = e => parts.push(e.data);
+  rec.onstop = () => {
+    const a = document.createElement('a'), ext = type.includes('mp4') ? 'mp4' : 'webm';
+    a.href = URL.createObjectURL(new Blob(parts, {type}));
+    a.download = 'akshara.' + ext; a.click();
+    lock(false); $('note').textContent = `Saved as akshara.${ext}`;
+  };
+  lock(true); $('note').textContent = 'Recording for 15 seconds. Keep this screen open.';
+  play(); rec.start(); setTimeout(() => rec.stop(), LENGTH);
+};
+</script>
+</body>
+</html>
